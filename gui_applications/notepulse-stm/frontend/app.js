@@ -211,6 +211,7 @@ function handleStatus(msg) {
     updateControlButtons(false);
     setSystemState("SYSTEM PAUSED", "paused");
   }
+  if (running && (!currentSession || currentSession.endTime !== null)) startSongSession();
   syncModeButtons();
 }
 
@@ -854,7 +855,7 @@ function recordSessionSample(d) {
 }
 
 function onSongCompleted() {
-  if (!currentSession) return;
+  if (!currentSession || currentSession.endTime !== null) return;
   currentSession.endTime = Date.now();
   const durSec = Math.max(1, Math.round((currentSession.endTime - currentSession.startTime) / 1000));
 

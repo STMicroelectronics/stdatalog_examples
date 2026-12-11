@@ -4,7 +4,6 @@ import warnings
 
 import joblib
 import numpy as np
-import pandas as pd
 
 from scipy.signal import stft
 from sklearn.pipeline import Pipeline
@@ -18,9 +17,9 @@ from sklearn.metrics import classification_report, confusion_matrix
 # CONFIGURATION
 # ============================================================
 
-AUDIO_DIR = r"C:\Users\Mahek\Downloads\audiofiles"
+AUDIO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data"))
 
-MODEL_OUTPUT = r"C:\Users\Mahek\stdatalog-pysdk\note_classifier.joblib"
+MODEL_OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "note_classifier.joblib")
 
 WINDOW_SECONDS = 0.50
 STEP_SECONDS = 0.25

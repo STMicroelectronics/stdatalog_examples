@@ -199,13 +199,8 @@ python backend/server.py --real
 
 ### 5. Launch the Dashboard
 
-Simply open `frontend/index.html` in your favorite modern browser:
+Serve the dashboard locally so the WebSocket backend can verify its origin:
 
-```powershell
-# Using Python's built-in HTTP server:
-python -m http.server 3000 --directory frontend
-```
-Navigate to **`http://localhost:3000`** and click **`▶ START MONITORING`**!
 
 ---
 

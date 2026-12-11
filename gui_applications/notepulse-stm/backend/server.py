@@ -148,7 +148,15 @@ async def _broadcast(payload: dict) -> None:
 # Monitoring lifecycle
 # ══════════════════════════════════════════════════════════════════════════════
 
+_lifecycle_lock = threading.Lock()
+
+
 def _start_monitoring(mode: str) -> dict:
+    with _lifecycle_lock:
+        return _start_monitoring_locked(mode)
+
+
+def _start_monitoring_locked(mode: str) -> dict:
     """
     Start the sensor session (if mode == 'real') and audio processor.
     Returns a status dict.
@@ -161,7 +169,7 @@ def _start_monitoring(mode: str) -> dict:
         return {"started": True, "mode": mode, "already_running": True}
 
     # Stop any running session first
-    _stop_monitoring()
+    _stop_monitoring_locked()
 
     if mode == "mock":
         _current_mode = "mock"
@@ -233,6 +241,11 @@ def _start_monitoring(mode: str) -> dict:
 
 
 def _stop_monitoring() -> None:
+    with _lifecycle_lock:
+        _stop_monitoring_locked()
+
+
+def _stop_monitoring_locked() -> None:
     global _audio_processor, _sensor_session, _current_mode
     if _audio_processor:
         _audio_processor.stop()
@@ -385,6 +398,7 @@ async def _main(auto_start_mode: Optional[str]) -> None:
         _handler,
         config.SERVER_HOST,
         config.SERVER_PORT,
+        origins=("http://localhost:3000", "http://127.0.0.1:3000"),
         ping_interval=20,
         ping_timeout=10,
     ):
@@ -408,7 +422,6 @@ def _cleanup_stale_ports():
 
 
 def main():
-    _cleanup_stale_ports()
 
     parser = argparse.ArgumentParser(description="NotePulse WebSocket backend")
     parser.add_argument("--mock",   action="store_true",
@@ -435,7 +448,6 @@ def main():
     atexit.register(_stop_monitoring)
     def _sig_handler(signum, frame):
         log.info("Stopping hardware and exiting...")
-        _stop_monitoring()
         sys.exit(0)
     try:
         signal.signal(signal.SIGINT, _sig_handler)

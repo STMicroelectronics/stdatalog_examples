@@ -20,7 +20,7 @@ import logging
 import threading
 from collections import deque
 from threading import Event, Thread
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 
 import numpy as np
 
@@ -45,9 +45,9 @@ for p in EXTRA_PATHS:
     if os.path.exists(p) and p not in sys.path:
         sys.path.insert(0, p)
 
-from stdatalog_core.HSD_utils.DataReader import DataReader
-from stdatalog_core.HSD_utils.DataClass import DataClass
-from stdatalog_core.HSD.utils.type_conversion import TypeConversion
+if TYPE_CHECKING:
+    from stdatalog_core.HSD_utils.DataClass import DataClass
+    from stdatalog_core.HSD_utils.DataReader import DataReader
 
 log = logging.getLogger("notepulse.sensor")
 
@@ -219,6 +219,9 @@ class SensorSession:
         return comp_status
 
     def _start_streaming(self, comp_status: dict):
+        from stdatalog_core.HSD_utils.DataReader import DataReader
+        from stdatalog_core.HSD.utils.type_conversion import TypeConversion
+
         mic = config.SENSOR_NAME
         usb_dps = comp_status.get("usb_dps")
         if usb_dps is None:
@@ -235,7 +238,7 @@ class SensorSession:
         sensitivity = comp_status.get("sensitivity", 1.0 / 32768.0)
 
         # Output callback for DataReader
-        def on_decoded_data(data_obj: DataClass):
+        def on_decoded_data(data_obj: "DataClass"):
             if data_obj.data and 0 in data_obj.data:
                 samples = data_obj.data[0].astype(np.float32)
                 self.audio_buffer.push(samples)
@@ -286,7 +289,7 @@ class _MicStreamThread(Thread):
         device_id:    int,
         comp_name:    str,
         usb_dps:      int,
-        data_reader:  DataReader,
+        data_reader:  "DataReader",
         acq_folder:   str,
     ):
         super().__init__(name="MicStreamThread", daemon=True)
@@ -301,6 +304,8 @@ class _MicStreamThread(Thread):
         self._dat_file    = None
 
     def run(self) -> None:
+        from stdatalog_core.HSD_utils.DataClass import DataClass
+
         dat_path = os.path.join(self.acq_folder, f"{self.comp_name}.dat")
         try:
             self._dat_file = open(dat_path, "wb")

@@ -42,7 +42,7 @@ def detect_pitch_and_confidence(audio: np.ndarray, fs: int = 44100) -> tuple:
 
     # Hann window + zero padding for high spectral interpolation
     w = np.hanning(len(audio_norm))
-    n_fft = 16384
+    n_fft = max(16384, 1 << (len(audio_norm) - 1).bit_length())
     fft = np.fft.rfft(audio_norm * w, n=n_fft)
     mag = np.abs(fft)
     freqs = np.fft.rfftfreq(n_fft, d=1.0 / fs)

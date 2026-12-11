@@ -87,9 +87,9 @@ class ModelService:
                 X = features.reshape(1, -1)
                 ml_pred_class = str(self._pipeline.predict(X)[0])
                 probs = self._pipeline.predict_proba(X)[0]
-                class_list = [str(c) for c in self._pipeline.classes_]
-                prob_dict = {str(cls): round(float(p), 4) for cls, p in zip(class_list, probs)}
-                ml_confidence = float(np.max(probs))
+                class_probs = {str(cls): float(p) for cls, p in zip(self._pipeline.classes_, probs)}
+                prob_dict = {cls: round(p, 4) for cls, p in class_probs.items()}
+                ml_confidence = class_probs[ml_pred_class]
             except Exception as e:
                 log.error("SVM predict error: %s", e)
 
@@ -97,42 +97,32 @@ class ModelService:
         target_model_notes = self.classes  # ['C4', 'C5', 'F5']
 
         # Did the SVM ML classifier make a confident prediction for a target note?
-        ml_is_strong = (ml_pred_class in target_model_notes) and (ml_confidence >= 0.55)
+        ml_is_strong = (
+            ml_pred_class in target_model_notes
+            and ml_confidence >= config.CONFIDENCE_THRESHOLD
+        )
 
-        # Did the sub-Hertz pitch detector identify one of the 3 target notes?
-        pitch_is_model = note_info["is_known_model"] and (pitch_conf >= 0.45)
+        if note_info["note"] == "—" or pitch_conf < 0.45:
+            pitch_freq = 0.0
+            note_info = frequency_to_note(pitch_freq)
 
-        if ml_is_strong:
-            # Machine learning classifier explicitly predicts C4, C5, or F5!
-            final_note = ml_pred_class
-            final_conf = max(ml_confidence, pitch_conf if pitch_is_model else 0.0)
-            status = "LIVE"
-            is_model_note = True
-            # If pitch detector aliased on high harmonics, snap display frequency to target
-            if not pitch_is_model or pitch_freq < 150:
-                target_f = {"C4": 261.63, "C5": 523.25, "F5": 698.46}.get(ml_pred_class, pitch_freq)
-                note_info = frequency_to_note(target_f)
-                pitch_freq = target_f
+        if note_info["note"] != "—":
+            if ml_is_strong and note_info["note"] != ml_pred_class:
+                # Divide the measurement by the harmonic number to preserve its detuning.
+                for harmonic in (2, 3, 4):
+                    fundamental = pitch_freq / harmonic
+                    fundamental_info = frequency_to_note(fundamental)
+                    if fundamental_info["note"] == ml_pred_class:
+                        pitch_freq = fundamental
+                        note_info = fundamental_info
+                        break
 
-        elif pitch_is_model:
-            # Physical fundamental pitch confirms C4, C5, or F5
-            final_note = note_info["note"]
-            final_conf = max(ml_confidence, pitch_conf)
-            status = "LIVE"
-            is_model_note = True
-
-        elif note_info["note"] != "—" and pitch_conf >= 0.45:
-            # Clear singing pitch outside C4/C5/F5 (e.g. A4, G4, D4, E4, etc.)
             final_note = note_info["note"]
             final_conf = pitch_conf
-            status = "OUTSIDE_RANGE"
-            is_model_note = False
-
-        elif ml_confidence >= 0.48 and ml_pred_class in target_model_notes:
-            final_note = ml_pred_class
-            final_conf = ml_confidence
-            status = "LIVE"
-            is_model_note = True
+            if ml_is_strong and final_note == ml_pred_class:
+                final_conf = max(final_conf, ml_confidence)
+            is_model_note = final_note in target_model_notes
+            status = "LIVE" if is_model_note else "OUTSIDE_RANGE"
 
         else:
             # Silence / ambient noise
